@@ -18,6 +18,7 @@
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -67,23 +68,23 @@ def test_has_valid_signature(status: str, fingerprint: str, valid: bool) -> None
 
 
 @pytest.fixture
-def gpg_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def gpg_key(monkeypatch: pytest.MonkeyPatch) -> str:
     """Generate a throw-away signing key in a temporary GnuPG home and return its fingerprint."""
     if shutil.which("gpg") is None:
         pytest.skip("gpg is not installed")
-    home = tmp_path / "gnupg"
-    home.mkdir(mode=0o700)
-    monkeypatch.setenv("GNUPGHOME", str(home))
-    subprocess.run(
-        ["gpg", "--batch", "--quiet", "--passphrase", "", "--quick-generate-key", "Test <test@example.org>", "ed25519", "sign", "never"],
-        check=True,
-    )
-    yield next(
-        line.split(":")[9]
-        for line in subprocess.run(["gpg", "--batch", "--with-colons", "--list-secret-keys"], check=True, capture_output=True, text=True).stdout.splitlines()
-        if line.startswith("fpr:")
-    )
-    subprocess.run(["gpgconf", "--kill", "all"], check=False, env={**os.environ, "GNUPGHOME": str(home)})
+    with tempfile.TemporaryDirectory() as home:
+        os.chmod(home, 0o700)
+        monkeypatch.setenv("GNUPGHOME", home)
+        subprocess.run(
+            ["gpg", "--batch", "--quiet", "--passphrase", "", "--quick-generate-key", "Test <test@example.org>", "ed25519", "sign", "never"],
+            check=True,
+        )
+        yield next(
+            line.split(":")[9]
+            for line in subprocess.run(["gpg", "--batch", "--with-colons", "--list-secret-keys"], check=True, capture_output=True, text=True).stdout.splitlines()
+            if line.startswith("fpr:")
+        )
+        subprocess.run(["gpgconf", "--kill", "all"], check=False, env={**os.environ, "GNUPGHOME": home})
 
 
 def test_sign(repository: Path, tmp_path: Path, gpg_key: str) -> None:
