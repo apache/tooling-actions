@@ -99,7 +99,7 @@ def resolve(repository: Path, revision: str, kind: str) -> str:
 
 def commit_time(repository: Path, commit: str) -> int:
     """Return the committer time of the commit, which git archive uses as mtime of the entries."""
-    result = subprocess.run(["git", "-C", repository, "log", "-1", "--format=%ct", commit], check=True, capture_output=True, text=True)
+    result = subprocess.run(["git", "-C", repository, "log", "-1", "--no-show-signature", "--format=%ct", commit], check=True, capture_output=True, text=True)
     return int(result.stdout)
 
 
@@ -141,7 +141,23 @@ def create_archive(repository: Path, commit: str, archive_directory: str, path: 
     mtime = commit_time(repository, commit)
     with (
         subprocess.Popen(
-            ["git", "-C", repository, "-c", "tar.umask=0022", "archive", "--format=tar", f"--prefix={archive_directory}/", commit],
+            [
+                "git",
+                "-C",
+                repository,
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "core.eol=lf",
+                "-c",
+                "core.attributesFile=",
+                "-c",
+                "tar.umask=0022",
+                "archive",
+                "--format=tar",
+                f"--prefix={archive_directory}/",
+                commit,
+            ],
             stdout=subprocess.PIPE,
         ) as git,
         path.open("wb") as output,
