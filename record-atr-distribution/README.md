@@ -21,7 +21,7 @@ Status: EXPERIMENTAL
 
 ## Example workflow
 
-The `id-token` write permission is required. Replace `<COMMIT>` with your chosen commit.
+The `id-token` write permission is required. Replace `<COMMIT>` in this example with the full commit hash of a [release](https://github.com/apache/tooling-actions/releases), and `<VERSION>` with its version, so that Dependabot can keep both up to date.
 
 ```yaml
 name: Record distribution on ATR
@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Record distribution
-        uses: apache/tooling-actions/record-atr-distribution@<COMMIT>
+        uses: apache/tooling-actions/record-atr-distribution@<COMMIT> # <VERSION>
         with:
           version: ${{ github.ref_name }}
           platform: PYPI

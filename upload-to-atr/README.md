@@ -28,7 +28,7 @@ See [Uploads from GitHub Actions](https://releases.apache.org/docs/github-action
 
 ## Example workflow
 
-The `id-token` write permission is **required** when using this GitHub Action. Tagged versions of this action are not available. Replace `<COMMIT>` in this example with your chosen commit.
+The `id-token` write permission is **required** when using this GitHub Action. Replace `<COMMIT>` in this example with the full commit hash of a [release](https://github.com/apache/tooling-actions/releases), and `<VERSION>` with its version, so that Dependabot can keep both up to date.
 
 ```yaml
 name: Upload to ATR
@@ -59,7 +59,7 @@ jobs:
           ./sign.sh
 
       - name: Upload to ATR
-        uses: apache/tooling-actions/upload-to-atr@<COMMIT>
+        uses: apache/tooling-actions/upload-to-atr@<COMMIT> # <VERSION>
         with:
           project: example
           version: ${{ inputs.version }}

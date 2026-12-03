@@ -30,7 +30,7 @@ If the release policy maps files to distribution platforms, those distributions 
 
 ## Example workflows
 
-The `id-token` write permission is **required** when using this GitHub Action. Tagged versions of this action are not available. Replace `<COMMIT>` in these examples with your chosen commit.
+The `id-token` write permission is **required** when using this GitHub Action. Replace `<COMMIT>` in these examples with the full commit hash of a [release](https://github.com/apache/tooling-actions/releases), and `<VERSION>` with its version, so that Dependabot can keep both up to date.
 
 Resolve only:
 
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Resolve vote
-        uses: apache/tooling-actions/release-on-atr@<COMMIT>
+        uses: apache/tooling-actions/release-on-atr@<COMMIT> # <VERSION>
         with:
           version: ${{ inputs.version }}
           resolve: "true"
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Announce release
-        uses: apache/tooling-actions/release-on-atr@<COMMIT>
+        uses: apache/tooling-actions/release-on-atr@<COMMIT> # <VERSION>
         with:
           version: ${{ inputs.version }}
           announce: "true"
@@ -112,7 +112,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Resolve and announce
-        uses: apache/tooling-actions/release-on-atr@<COMMIT>
+        uses: apache/tooling-actions/release-on-atr@<COMMIT> # <VERSION>
         with:
           version: ${{ inputs.version }}
           resolve: "true"

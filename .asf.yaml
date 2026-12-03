@@ -32,12 +32,13 @@ github:
   # Releases run in this environment, so they need one of these people to approve them and can only come from main
   environments:
     release:
+      # GitHub user IDs don't change if someone renames their account
       required_reviewers:
-        - id: alitheg
+        - id: 450789  # alitheg
           type: User
-        - id: sbp
+        - id: 184941  # sbp
           type: User
-        - id: dave2wave
+        - id: 29803617  # dave2wave
           type: User
       prevent_self_review: false
       deployment_branch_policy:
