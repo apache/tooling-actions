@@ -51,7 +51,7 @@ jobs:
       - name: Register the ephemeral SSH key with ATR
         shell: bash
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg key "$SSH_PUBLIC_KEY" \

@@ -43,8 +43,24 @@ runs:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
       run: |
         set -euo pipefail
+        # Check the host before minting a token, as the token is later sent to it
+        if ! [[ "${INPUTS_ATR_HOST}" =~ ^[A-Za-z0-9.-]+\.apache\.org$ ]]
+        then
+          echo "::error::atr-host must be a host name ending in .apache.org"
+          exit 1
+        fi
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]
+        then
+          echo "::error::Unable to request a GitHub OIDC token - the job needs the 'id-token: write' permission"
+          exit 1
+        fi
         url="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://${INPUTS_ATR_HOST}/"
-        jwt="$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$url" | jq -r .value)"
+        jwt="$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$url" | jq -r '.value // empty')"
+        if [[ -z "$jwt" ]]
+        then
+          echo "::error::GitHub did not return an OIDC token"
+          exit 1
+        fi
         echo "::add-mask::$jwt"
         echo "jwt=$jwt" >> "$GITHUB_OUTPUT"
 
@@ -60,19 +76,17 @@ runs:
     - name: Register the ephemeral SSH key with ATR
       shell: bash
       run: |
-        set -euxo pipefail
-        case "${INPUTS_ATR_HOST}" in
-          *.apache.org) ;;
-          *) echo "atr-host must match *.apache.org"; exit 1;;
-        esac
+        set -euo pipefail
+        : "${INPUTS_PROJECT:?project is required}"
         jq -n --arg publisher github \
               --arg jwt "$JWT" \
+              --arg project "$INPUTS_PROJECT" \
               --arg key "$SSH_PUBLIC_KEY" \
-              '{publisher:$publisher, jwt:$jwt, ssh_key:$key}' |
-          curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- \
-            "https://${INPUTS_ATR_HOST}/api/publisher/ssh/register"
+              '{publisher:$publisher, jwt:$jwt, project:$project, ssh_key:$key}' |
+          "$GITHUB_ACTION_PATH/../share/post-to-atr.sh" "https://${INPUTS_ATR_HOST}/api/publisher/ssh/register" "register the SSH key"
       env:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
+        INPUTS_PROJECT: ${{ inputs.project }}
         JWT: ${{ steps.create-github-jwt.outputs.jwt }}
         SSH_PUBLIC_KEY: ${{ steps.generate-ssh-key.outputs.ssh_public_key }}
 
