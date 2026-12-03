@@ -4,13 +4,22 @@
 apache/tooling-actions/upload-to-atr
 ```
 
-This composite GitHub Action registers a short lived SSH key with the ATR and then rsyncs a local directory to ATR at `/<project>/<version>/`. Use it to publish build artifacts to ATR without long lived credentials, as part of the [ATR Trusted Publishing](https://releases.apache.org/docs/trusted-publishing) workflow.
+This composite GitHub Action registers a short lived SSH key with the ATR and then rsyncs a local directory to ATR at `/<project>/<version>/`. Use it to publish build artifacts to ATR without long lived credentials.
 
 Status: PRODUCTION
 
+## Setup in ATR
+
+ATR refuses the upload unless:
+
+- the project's PMC has allowed uploads from GitHub Actions, and
+- the repository running the workflow is in the project's repository list.
+
+See [Uploads from GitHub Actions](https://releases.apache.org/docs/github-actions-uploads) in the ATR documentation.
+
 ## Inputs
 
-- **project (required)**: ATR project key, such as `example`. The repository running the workflow must be in the project's repository list in ATR.
+- **project (required)**: ATR project key, such as `example`.
 - **version (required)**: Version segment in the remote path. This is the ATR version name, which may only contain letters, numbers, `+`, `.` and `-`, so a git ref such as `rel/1.2.3` can't be passed through directly.
 - **src**: Local directory to upload. Default: `dist`. A trailing slash will be added automatically if omitted.
 - **atr-host**: ATR host to upload to. Must be an `apache.org` host. Default: `releases.apache.org`.

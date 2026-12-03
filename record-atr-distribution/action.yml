@@ -40,19 +40,31 @@ runs:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
       run: |
         set -euo pipefail
+        # Check the host before minting a token, as the token is later sent to it
+        if ! [[ "${INPUTS_ATR_HOST}" =~ ^[A-Za-z0-9.-]+\.apache\.org$ ]]
+        then
+          echo "::error::atr-host must be a host name ending in .apache.org"
+          exit 1
+        fi
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]
+        then
+          echo "::error::Unable to request a GitHub OIDC token - the job needs the 'id-token: write' permission"
+          exit 1
+        fi
         url="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://${INPUTS_ATR_HOST}/"
-        jwt="$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$url" | jq -r .value)"
+        jwt="$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$url" | jq -r '.value // empty')"
+        if [[ -z "$jwt" ]]
+        then
+          echo "::error::GitHub did not return an OIDC token"
+          exit 1
+        fi
         echo "::add-mask::$jwt"
         echo "jwt=$jwt" >> "$GITHUB_OUTPUT"
 
     - name: Record distribution on ATR
       shell: bash
       run: |
-        set -euxo pipefail
-        case "${INPUTS_ATR_HOST}" in
-          *.apache.org) ;;
-          *) echo "atr-host must match *.apache.org"; exit 1;;
-        esac
+        set -euo pipefail
         STAGING_JSON=false
         [ "${INPUTS_STAGING}" = "true" ] && STAGING_JSON=true
         DETAILS_JSON=false
@@ -67,8 +79,7 @@ runs:
               --argjson staging "$STAGING_JSON" \
               --argjson details "$DETAILS_JSON" \
               '{publisher:$publisher, jwt:$jwt, version:$version, platform:$platform, distribution_owner_namespace:$distribution_owner_namespace, distribution_package:$distribution_package, distribution_version:$distribution_version, staging:$staging, details:$details}' |
-          curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- \
-            "https://${INPUTS_ATR_HOST}/api/publisher/distribution/record"
+          "$GITHUB_ACTION_PATH/../share/post-to-atr.sh" "https://${INPUTS_ATR_HOST}/api/publisher/distribution/record" "record the distribution"
       env:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
         INPUTS_VERSION: ${{ inputs.version }}

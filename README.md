@@ -16,11 +16,7 @@ If you are looking for infrastructure-related actions, please visit [ASF Infrast
 
 ![Status: Production](https://img.shields.io/badge/Status-PRODUCTION-blue)
 
-Upload your artifacts to the Apache Trusted Release (ATR) system using OIDC and an ephemeral SSH key, as part of the [ATR Trusted Publishing](https://releases.apache.org/docs/trusted-publishing) workflow.
-
-#### Who is this for?
-
-If you are a PMC Release Manager testing the ATR, we need your help testing this action. Please report any issues you encounter.
+Upload your artifacts to the Apache Trusted Releases (ATR) system using OIDC and an ephemeral SSH key. See [Uploads from GitHub Actions](https://releases.apache.org/docs/github-actions-uploads) for what to set up in ATR first.
 
 #### Usage Example
 
@@ -40,16 +36,15 @@ jobs:
       - name: Upload to ATR
         uses: apache/tooling-actions/upload-to-atr@<COMMIT_HASH>
         with:
-          # Add specific inputs here that are required by the action
-          # project: example
-          # version: ${{ github.ref_name }}
+          project: example
+          version: 1.2.3
 ```
 
 ### `apache/tooling-actions/release-on-atr`
 
 ![Status: Production](https://img.shields.io/badge/Status-PRODUCTION-blue)
 
-Resolve the vote on a release candidate, announce a release, or both, on the Apache Trusted Release (ATR) system using OIDC, as part of the [ATR Trusted Publishing](https://releases.apache.org/docs/trusted-publishing) workflow. See the [README](release-on-atr/README.md) for the inputs and the release policy that ATR needs.
+Resolve the vote on a release candidate, announce a release, or both, on the Apache Trusted Releases (ATR) system using OIDC. See [After the vote](https://releases.apache.org/docs/github-actions-uploads#after-the-vote) in the ATR documentation. See the [README](release-on-atr/README.md) for the inputs and the release policy that ATR needs.
 
 #### Usage Example
 

@@ -4,7 +4,7 @@
 apache/tooling-actions/release-on-atr
 ```
 
-This composite GitHub Action resolves the vote on a release candidate, announces a release, or both, on ATR. It authenticates with a GitHub OIDC token, so no long lived credentials are needed, as part of the [ATR Trusted Publishing](https://releases.apache.org/docs/trusted-publishing) workflow.
+This composite GitHub Action resolves the vote on a release candidate, announces a release, or both, on ATR. It authenticates with a GitHub OIDC token, so no long lived credentials are needed. See [After the vote](https://releases.apache.org/docs/github-actions-uploads#after-the-vote) in the ATR documentation.
 
 Status: PRODUCTION
 
