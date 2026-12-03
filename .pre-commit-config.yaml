@@ -76,3 +76,18 @@ repos:
     hooks:
       - id: zizmor
         args: [--min-severity, low]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: local
+    hooks:
+      # actionlint shells out to shellcheck for run blocks, so install both into the same environment
+      - id: actionlint
+        name: actionlint
+        language: python
+        entry: actionlint
+        files: ^\.github/workflows/.*\.ya?ml$
+        additional_dependencies: [actionlint-py==1.7.12.25, shellcheck-py==0.11.0.1]

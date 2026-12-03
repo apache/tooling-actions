@@ -32,10 +32,10 @@ on:
         type: boolean
         default: false
       resolve-resolution:
-        description: "Vote resolution"
+        description: "Vote resolution (ignored unless resolving)"
         type: choice
-        options: ["", passed, failed, cancelled]
-        default: ""
+        options: [passed, failed, cancelled]
+        default: passed
       announce:
         description: "Announce the release"
         type: boolean

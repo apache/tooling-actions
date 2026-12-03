@@ -167,7 +167,7 @@ jobs:
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg workflow "$WORKFLOW" \
-                --arg run_id $RUN_ID \
+                --arg run_id "$RUN_ID" \
                 --arg project_key "$INPUTS_PROJECT" \
                 '{publisher:$publisher, jwt:$jwt, workflow:$workflow, run_id:$run_id, project_key:$project_key, status:"in_progress", message:"Compiling distribution"}' |
             curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- \
@@ -205,10 +205,10 @@ jobs:
           echo "Importing Njord bundle"
           NJORD_STORE=$(mvn njord:import-all -Dnjord.dir=./stg | sed -En 's/.*Imported to (.+) staged.*/\1/p')
           echo "Validating store: $NJORD_STORE"
-          mvn njord:validate -Dnjord.store=$NJORD_STORE -Dnjord.publisher=sonatype-cp -Dnjord.details=true -q | sed -n '/Central Requirements/,/ArtifactStore.*failed validation/{/ArtifactStore.*failed validation/!s/^\[ERROR\] *//p}' | tee .err
+          mvn njord:validate -Dnjord.store="$NJORD_STORE" -Dnjord.publisher=sonatype-cp -Dnjord.details=true -q | sed -n '/Central Requirements/,/ArtifactStore.*failed validation/{/ArtifactStore.*failed validation/!s/^\[ERROR\] *//p}' | tee .err
           echo "Publishing store: $NJORD_STORE"
-          mvn njord:publish -Dnjord.store=$NJORD_STORE -Dnjord.publisher=sonatype-cp -Dnjord.publishingType=automatic 2>&1 | tee publish.log
-          mvn njord:drop -Dnjord.store=$NJORD_STORE
+          mvn njord:publish -Dnjord.store="$NJORD_STORE" -Dnjord.publisher=sonatype-cp -Dnjord.publishingType=automatic 2>&1 | tee publish.log
+          mvn njord:drop -Dnjord.store="$NJORD_STORE"
 
           DEPLOYMENT_ID=$(grep -oP 'Deployment ID:\s*\K\S+' publish.log || true)
           echo "MAVEN_DEPLOYMENT_ID=$DEPLOYMENT_ID" >> "$GITHUB_ENV"
@@ -220,7 +220,7 @@ jobs:
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg workflow "$WORKFLOW" \
-                --arg run_id $RUN_ID \
+                --arg run_id "$RUN_ID" \
                 --arg project_key "$INPUTS_PROJECT" \
                 '{publisher:$publisher, jwt:$jwt, workflow:$workflow, run_id:$run_id, project_key:$project_key, status:"in_progress", message:"Verifying distribution status"}' |
             curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- \
@@ -253,7 +253,7 @@ jobs:
                 ;;
               FAILED)
                 echo "::error::Deployment $MAVEN_DEPLOYMENT_ID FAILED at Maven Central"
-                echo $ERRORS > .err
+                echo "$ERRORS" > .err
                 exit 1
                 ;;
               VALIDATED|PUBLISHING|PENDING)
@@ -274,7 +274,7 @@ jobs:
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg workflow "$WORKFLOW" \
-                --arg run_id $RUN_ID \
+                --arg run_id "$RUN_ID" \
                 --arg project_key "$INPUTS_PROJECT" \
                 '{publisher:$publisher, jwt:$jwt, workflow:$workflow, run_id:$run_id, project_key:$project_key, status:"in_progress", message:"Recording distribution"}' |
             curl -sS --fail-with-body -X POST -H 'Content-Type: application/json' -d @- \
@@ -325,7 +325,7 @@ jobs:
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg workflow "$WORKFLOW" \
-                --arg run_id $RUN_ID \
+                --arg run_id "$RUN_ID" \
                 --arg project_key "$INPUTS_PROJECT" \
                 --arg err "$([ -f .err ] && [ -s .err ] && echo "Build failed: $(cat .err)" || echo "Github workflow failed")" \
                 --arg status "failed" \
@@ -347,7 +347,7 @@ jobs:
           jq -n --arg publisher github \
                 --arg jwt "$JWT" \
                 --arg workflow "$WORKFLOW" \
-                --arg run_id $RUN_ID \
+                --arg run_id "$RUN_ID" \
                 --arg project_key "$INPUTS_PROJECT" \
                 --arg status "success" \
                 '{publisher:$publisher, jwt:$jwt, workflow:$workflow, run_id:$run_id, project_key:$project_key, status:$status, message:"GitHub workflow succeeded"}' |

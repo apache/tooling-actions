@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Stand-in for curl that records each call to $STUB_LOG as a JSON line and gives a canned response
+# A request to the GitHub OIDC token URL gets $STUB_TOKEN_BODY, anything else gets $STUB_STATUS and $STUB_BODY
+# Unsupported options are refused, so that a change in how the actions call curl is noticed
+set -euo pipefail
+
+method=GET
+url=""
+output=""
+write_out=""
+fail_with_body=false
+body=""
+headers=()
+while (( $# ))
+do
+  case "$1" in
+    -sS) ;;
+    --fail-with-body) fail_with_body=true ;;
+    -X) method="$2"; shift ;;
+    -H) headers+=("$2"); shift ;;
+    -d)
+      if [[ "$2" != @- ]]; then echo "stub curl: only -d @- is supported" >&2; exit 2; fi
+      body="$(cat)"
+      shift
+      ;;
+    -o) output="$2"; shift ;;
+    -w) write_out="$2"; shift ;;
+    -*) echo "stub curl: unsupported option $1" >&2; exit 2 ;;
+    *) url="$1" ;;
+  esac
+  shift
+done
+printf '%s\0' "${headers[@]}" |
+  jq -Rsc --arg url "$url" --arg method "$method" --arg body "$body" \
+    '{url:$url, method:$method, body:$body, headers:(split("\u0000")[:-1])}' >> "$STUB_LOG"
+
+if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && "$url" == "$ACTIONS_ID_TOKEN_REQUEST_URL"* ]]
+then
+  status=200
+  response="$STUB_TOKEN_BODY"
+else
+  status="$STUB_STATUS"
+  response="$STUB_BODY"
+fi
+if [[ -n "$output" ]]
+then
+  printf '%s' "$response" > "$output"
+else
+  printf '%s' "$response"
+fi
+if [[ -n "$write_out" ]]
+then
+  if [[ "$write_out" != '%{http_code}' ]]; then echo "stub curl: unsupported write out $write_out" >&2; exit 2; fi
+  printf '%s' "$status"
+fi
+if [[ "$fail_with_body" == true ]] && (( status >= 400 ))
+then
+  exit 22
+fi

@@ -34,87 +34,25 @@ runs:
     - name: Create a GitHub OIDC JWT
       id: create-github-jwt
       shell: bash
+      run: "$GITHUB_ACTION_PATH/../share/create-oidc-jwt.sh"
       env:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
-      run: |
-        set -euo pipefail
-        # Check the host before minting a token, as the token is later sent to it
-        if ! [[ "${INPUTS_ATR_HOST}" =~ ^[A-Za-z0-9.-]+\.apache\.org$ ]]
-        then
-          echo "::error::atr-host must be a host name ending in .apache.org"
-          exit 1
-        fi
-        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]
-        then
-          echo "::error::Unable to request a GitHub OIDC token - the job needs the 'id-token: write' permission"
-          exit 1
-        fi
-        url="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://${INPUTS_ATR_HOST}/"
-        jwt="$(curl -sS --fail-with-body -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$url" | jq -r '.value // empty')"
-        if [[ -z "$jwt" ]]
-        then
-          echo "::error::GitHub did not return an OIDC token"
-          exit 1
-        fi
-        echo "::add-mask::$jwt"
-        echo "jwt=$jwt" >> "$GITHUB_OUTPUT"
 
     - name: Generate an ephemeral SSH key
       id: generate-ssh-key
       shell: bash
-      run: |
-        set -euxo pipefail
-        ssh-keygen -t ed25519 -N "" -f "$RUNNER_TEMP/ssh_key"
-        echo "ssh_private_key_path=$RUNNER_TEMP/ssh_key" >> "$GITHUB_OUTPUT"
-        echo "ssh_public_key=$(cat "$RUNNER_TEMP/ssh_key.pub")" >> "$GITHUB_OUTPUT"
+      run: "$GITHUB_ACTION_PATH/generate-ssh-key.sh"
 
     - name: Determine the source commit
       id: source-commit
       shell: bash
-      run: |
-        set -euo pipefail
-        commit="${INPUTS_SOURCE_COMMIT,,}"
-        if [[ -z "$commit" ]]
-        then
-          # Only use the workspace checkout if it's of this repository, otherwise we'd declare an unrelated commit
-          if origin="$(git -C "$GITHUB_WORKSPACE" remote get-url origin 2> /dev/null)"
-          then
-            origin="${origin%.git}"
-            if [[ "${origin,,}" == "${GITHUB_SERVER_URL,,}/${GITHUB_REPOSITORY,,}" ]]
-            then
-              commit="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
-            fi
-          fi
-        fi
-        if [[ -n "$commit" ]]
-        then
-          if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
-          then
-            echo "::error::source-commit must be a 40 character commit hash"
-            exit 1
-          fi
-          if [[ "$commit" != "$GITHUB_SHA" ]]
-          then
-            echo "::notice::Declaring source commit $commit, which differs from the triggering commit $GITHUB_SHA"
-          fi
-        fi
-        echo "source_commit=$commit" >> "$GITHUB_OUTPUT"
+      run: "$GITHUB_ACTION_PATH/determine-source-commit.sh"
       env:
         INPUTS_SOURCE_COMMIT: ${{ inputs.source-commit }}
 
     - name: Register the ephemeral SSH key with ATR
       shell: bash
-      run: |
-        set -euo pipefail
-        : "${INPUTS_PROJECT:?project is required}"
-        # ATR treats an empty source commit as not declared
-        jq -n --arg publisher github \
-              --arg jwt "$JWT" \
-              --arg project "$INPUTS_PROJECT" \
-              --arg key "$SSH_PUBLIC_KEY" \
-              --arg commit "$SOURCE_COMMIT" \
-              '{publisher:$publisher, jwt:$jwt, project:$project, ssh_key:$key, source_commit:$commit}' |
-          "$GITHUB_ACTION_PATH/../share/post-to-atr.sh" "https://${INPUTS_ATR_HOST}/api/publisher/ssh/register" "register the SSH key"
+      run: "$GITHUB_ACTION_PATH/register-ssh-key.sh"
       env:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
         INPUTS_PROJECT: ${{ inputs.project }}
@@ -124,27 +62,7 @@ runs:
 
     - name: Upload to ATR using rsync
       shell: bash
-      run: |
-        set -euxo pipefail
-        if ! [[ "${INPUTS_SSH_PORT}" =~ ^[0-9]+$ ]]
-        then
-          echo "::error::ssh-port must be an integer"
-          exit 1
-        fi
-        : "${INPUTS_PROJECT:?project is required}"
-        : "${INPUTS_VERSION:?version is required}"
-        if [[ -z "${INPUTS_SRC}" ]]
-        then
-          echo "::error::src cannot be empty"
-          exit 1
-        fi
-        command -v rsync > /dev/null || { sudo apt-get update -y && sudo apt-get install -y rsync; }
-        src="${INPUTS_SRC}"
-        case "$src" in */) ;; *) src="$src/";; esac
-        rsync -av \
-          -e "ssh -p ${INPUTS_SSH_PORT} -i $SSH_PRIVATE_KEY_PATH -o StrictHostKeyChecking=accept-new" \
-          -- \
-          "$src" "github@${INPUTS_ATR_HOST}:/${INPUTS_PROJECT}/${INPUTS_VERSION}/"
+      run: "$GITHUB_ACTION_PATH/rsync-to-atr.sh"
       env:
         INPUTS_SRC: ${{ inputs.src }}
         INPUTS_SSH_PORT: ${{ inputs.ssh-port }}
