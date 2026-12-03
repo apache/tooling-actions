@@ -23,6 +23,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The release workflow calls this, so that a release is tested on the exact commit being released
+  workflow_call:
 
 # The tests stub out curl and rsync, so they need no token and never contact ATR
 permissions:

@@ -1,0 +1,93 @@
+---
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Draft a release of main once the tests pass and a release manager approves it
+# Publishing the draft creates the tag, after which the "Immutable tags" ruleset in .asf.yaml stops it changing
+name: Release
+run-name: "Release v${{ inputs.version }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the v, e.g. 0.0.1"
+        required: true
+
+permissions: {}
+
+# Two releases at once could both pass the version check
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the version
+        id: tag
+        run: |
+          set -euo pipefail
+          tags="$(gh api "repos/${GITHUB_REPOSITORY}/tags" --paginate --jq '.[].name')"
+          tag="$(.github/scripts/release-tag.sh "$VERSION" <<< "$tags")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+
+  test:
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  draft:
+    needs: [check, test]
+    runs-on: ubuntu-latest
+    # Waits for a release manager to approve, and only main can use this environment
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Draft the release
+        run: |
+          set -euo pipefail
+          # Drafts aren't tags, so the version check can't see one left by an earlier run
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1
+          then
+            echo "::error::A release for $TAG already exists - delete the draft or choose another version"
+            exit 1
+          fi
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            --draft
+          echo "::notice::Drafted $TAG at $GITHUB_SHA - edit the notes, then publish it to create the tag"
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}

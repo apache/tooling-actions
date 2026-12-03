@@ -29,6 +29,33 @@ github:
     rebase: true
   protected_branches:
     main: {}
+  # Releases run in this environment, so they need one of these people to approve them and can only come from main
+  environments:
+    release:
+      required_reviewers:
+        - id: alitheg
+          type: User
+        - id: sbp
+          type: User
+        - id: dave2wave
+          type: User
+      prevent_self_review: false
+      deployment_branch_policy:
+        protected_branches: true
+  rulesets:
+    # Users pin to our tags, so a tag must never change once it's pushed
+    # This is the raw form, as the short form can't restrict updates, which would still let a tag move forwards
+    - name: Immutable tags
+      target: tag
+      enforcement: active
+      conditions:
+        ref_name:
+          include: ["~ALL"]
+          exclude: []
+      rules:
+        - type: deletion
+        - type: non_fast_forward
+        - type: update
   custom_subjects:
     new_pr: "[PR] {title} ({repository})"
     close_pr: "Re: [PR] {title} ({repository})"
