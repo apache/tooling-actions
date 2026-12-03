@@ -10,7 +10,7 @@ Status: PRODUCTION
 
 ## Inputs
 
-- **project (required)**: Project name segment in the remote path.
+- **project (required)**: ATR project key, such as `example`. The repository running the workflow must be in the project's repository list in ATR.
 - **version (required)**: Version segment in the remote path. This is the ATR version name, which may only contain letters, numbers, `+`, `.` and `-`, so a git ref such as `rel/1.2.3` can't be passed through directly.
 - **src**: Local directory to upload. Default: `dist`. A trailing slash will be added automatically if omitted.
 - **atr-host**: ATR host to upload to. Must be an `apache.org` host. Default: `releases.apache.org`.

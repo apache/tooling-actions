@@ -106,15 +106,18 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        : "${INPUTS_PROJECT:?project is required}"
         # ATR treats an empty source commit as not declared
         jq -n --arg publisher github \
               --arg jwt "$JWT" \
+              --arg project "$INPUTS_PROJECT" \
               --arg key "$SSH_PUBLIC_KEY" \
               --arg commit "$SOURCE_COMMIT" \
-              '{publisher:$publisher, jwt:$jwt, ssh_key:$key, source_commit:$commit}' |
+              '{publisher:$publisher, jwt:$jwt, project:$project, ssh_key:$key, source_commit:$commit}' |
           "$GITHUB_ACTION_PATH/../share/post-to-atr.sh" "https://${INPUTS_ATR_HOST}/api/publisher/ssh/register" "register the SSH key"
       env:
         INPUTS_ATR_HOST: ${{ inputs.atr-host }}
+        INPUTS_PROJECT: ${{ inputs.project }}
         JWT: ${{ steps.create-github-jwt.outputs.jwt }}
         SSH_PUBLIC_KEY: ${{ steps.generate-ssh-key.outputs.ssh_public_key }}
         SOURCE_COMMIT: ${{ steps.source-commit.outputs.source_commit }}

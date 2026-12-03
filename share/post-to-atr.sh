@@ -47,5 +47,12 @@ fi
 message="${message//'%'/%25}"
 message="${message//$'\r'/%0D}"
 message="${message//$'\n'/%0A}"
-echo "::error title=ATR could not ${description} (HTTP ${status})::${message}"
+# 4xx means ATR refused the request
+if [[ "$status" == 4?? ]]
+then
+  title="ATR refused to ${description}"
+else
+  title="ATR could not ${description}"
+fi
+echo "::error title=${title} (HTTP ${status})::${message}"
 exit 1
