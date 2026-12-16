@@ -190,7 +190,12 @@ so the SWHID is `swh:1:dir:<tree id>` of the archived commit as long as `git arc
 The two diverge when git attributes rewrite the exported files, for example:
 
 - `export-ignore` and `export-subst`,
-- `text` and `eol` attributes or `core.autocrlf`.
+- `text` and `eol` attributes.
+
+Only the attributes committed in the repository apply:
+`atr-archive` ignores the global attributes file
+and the line ending settings (`core.autocrlf`, `core.eol`) of the local git configuration,
+so that it creates the same archive on every system.
 
 ## Development
 

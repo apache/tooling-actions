@@ -21,6 +21,10 @@ See https://reproducible-builds.org/docs/archives/
 
 git archive uses the commit time as mtime and root as owner,
 and tar.umask normalizes permissions.
+The local git configuration cannot alter the content:
+line ending conversion is pinned (core.autocrlf, core.eol)
+and the global attributes file (core.attributesFile) is ignored,
+so only the attributes committed in the repository apply.
 The tar stream is compressed with the gzip module at level 9,
 without file name and with the commit time as timestamp in the gzip header.
 Anyone who archives the same commit with Python and zlib (but not zlib-ng)

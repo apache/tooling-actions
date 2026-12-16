@@ -17,6 +17,7 @@
 
 import gzip
 import hashlib
+import io
 import subprocess
 import tarfile
 import zlib
@@ -96,6 +97,26 @@ def test_archive_is_reproducible(repository: Path, tmp_path: Path) -> None:
     # A different checkout time and umask must not change the archive.
     (repository / "README.md").touch()
     (repository / "README.md").chmod(0o666)
+    archive.main(["--repository", str(repository), "--project", "example", "--version", "1.2.3", "--output-directory", str(second)])
+
+    name = "apache-example-1.2.3-src.tar.gz"
+    assert (first / name).read_bytes() == (second / name).read_bytes()
+
+
+def test_archive_ignores_local_configuration(repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Line ending settings and the global attributes file of the user do not change the archive."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    archive.main(["--repository", str(repository), "--project", "example", "--version", "1.2.3", "--output-directory", str(first)])
+    attributes = tmp_path / "attributes"
+    attributes.write_text("* text eol=crlf\n/src export-ignore\n", encoding="utf-8")
+    config = tmp_path / "gitconfig"
+    config.write_text(f"[core]\n\tautocrlf = true\n\teol = crlf\n\tattributesFile = {attributes}\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    # Without the options of atr-archive, the configuration changes the archive.
+    unpinned = subprocess.run(["git", "-C", repository, "archive", "--format=tar", "HEAD"], check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(unpinned)) as tar:
+        assert "src/main.py" not in tar.getnames()
+        assert tar.extractfile("README.md").read() == b"Example\r\n"
     archive.main(["--repository", str(repository), "--project", "example", "--version", "1.2.3", "--output-directory", str(second)])
 
     name = "apache-example-1.2.3-src.tar.gz"
