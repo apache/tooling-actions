@@ -31,10 +31,14 @@ swhid and swh-model-version.
 """
 
 import argparse
+import bz2
+import gzip
 import importlib.metadata
+import lzma
 import os
 import sys
 import tarfile
+import zlib
 from pathlib import Path
 from typing import IO
 
@@ -69,10 +73,40 @@ def directory_id(tree: Tree) -> bytes:
     return Directory(entries=tuple(entries)).id
 
 
+class StrictTarInfo(tarfile.TarInfo):
+    """Fail on a truncated or invalid header, which tarfile otherwise takes for the end of the archive."""
+
+    @classmethod
+    def fromtarfile(cls, tar: tarfile.TarFile) -> tarfile.TarInfo:
+        try:
+            return super().fromtarfile(tar)
+        except tarfile.EOFHeaderError:
+            # A block of zeros: the end-of-archive marker
+            raise
+        except tarfile.HeaderError as e:
+            raise tarfile.ReadError(f"Truncated or invalid archive: {e}") from e
+
+
+def open_archive(path: Path) -> IO[bytes]:
+    """Open an archive, decompressing it with a module that reads every compressed member and checks the trailers."""
+    with path.open("rb") as file:
+        magic = file.read(6)
+    if magic.startswith(b"\x1f\x8b"):
+        return gzip.open(path)
+    if magic.startswith(b"BZh"):
+        return bz2.open(path)
+    if magic.startswith(b"\xfd7zXZ\x00"):
+        return lzma.open(path)
+    return path.open("rb")
+
+
 def tar_swhid(fileobj: IO[bytes], archive_directory: str = "") -> str:
-    """Return the directory SWHID of the single top-level directory of a tar stream, compressed or not."""
+    """Return the directory SWHID of the single top-level directory of an uncompressed tar stream.
+
+    The stream is read to its end, so that a decompressor checks its trailers.
+    """
     root: Tree = {}
-    with tarfile.open(fileobj=fileobj, mode="r|*") as tar:
+    with tarfile.open(fileobj=fileobj, mode="r|", tarinfo=StrictTarInfo) as tar:
         for member in tar:
             parts = [os.fsencode(part) for part in member.name.split("/")]
             if member.name.startswith("/") or any(part in (b"", b".", b"..") for part in parts):
@@ -94,6 +128,9 @@ def tar_swhid(fileobj: IO[bytes], archive_directory: str = "") -> str:
                 parent[name] = (SYMLINK, MultiHash.from_data(target, hash_names=["sha1_git"]).digest()["sha1_git"])
             else:
                 raise Error(f"Unsupported entry type in the archive: {member.name}")
+    # Read the rest of the stream, such as the padding after the end-of-archive marker.
+    while fileobj.read(1 << 20):
+        pass
 
     entries = sorted(os.fsdecode(name) for name in root)
     if len(entries) != 1 or (archive_directory and entries != [archive_directory]):
@@ -112,9 +149,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     try:
-        with args.archive.open("rb") as archive:
+        with open_archive(args.archive) as archive:
             swhid = tar_swhid(archive, args.archive_directory)
-    except (Error, tarfile.TarError) as e:
+    # EOFError: truncated compressed stream; OSError: invalid gzip or bzip2 stream or unreadable file
+    except (Error, tarfile.TarError, EOFError, OSError, lzma.LZMAError, zlib.error) as e:
         sys.exit(f"error: {e}")
 
     print(f"swhid={swhid}")

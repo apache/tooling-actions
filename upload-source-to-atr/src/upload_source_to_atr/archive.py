@@ -169,11 +169,8 @@ def create_archive(repository: Path, commit: str, archive_directory: str, path: 
         checksum = Checksum(output)
         # GzipFile always writes 255 (unknown) as operating system in the header.
         with gzip.GzipFile(filename="", mode="wb", fileobj=checksum, compresslevel=9, mtime=mtime) as compressed:
-            stream = Tee(git.stdout, compressed)
-            swhid = tar_swhid(stream, archive_directory)
-            # Copy the rest of the stream, such as the padding after the last tar entry.
-            while stream.read(1 << 20):
-                pass
+            # tar_swhid reads the whole stream, including the padding after the last tar entry.
+            swhid = tar_swhid(Tee(git.stdout, compressed), archive_directory)
     if git.returncode != 0:
         raise Error(f"Failed to create {path.name}")
     return checksum.sha512.hexdigest(), swhid

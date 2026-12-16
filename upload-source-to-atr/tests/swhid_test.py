@@ -15,9 +15,13 @@
 # specific language governing permissions and limitations
 # under the License.
 
+import bz2
+import gzip
 import io
+import lzma
 import os
 import tarfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -40,7 +44,7 @@ def create_archive(repository: Path, directory: Path) -> Path:
 
 
 def tar_swhid(path: Path, archive_directory: str = "") -> str:
-    with path.open("rb") as file:
+    with swhid.open_archive(path) as file:
         return swhid.tar_swhid(file, archive_directory)
 
 
@@ -138,6 +142,50 @@ def test_swhid_rejects_unusual_paths(tmp_path: Path, name: str) -> None:
 
     with pytest.raises(swhid.Error, match="Unsupported path"):
         tar_swhid(path)
+
+
+def test_swhid_multi_member_gzip(repository: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A gzip file may consist of several members, as written by pigz or by concatenating gzip files."""
+    path = create_archive(repository, tmp_path)
+    tar = gzip.decompress(path.read_bytes())
+    middle = len(tar) // 2
+    path.write_bytes(gzip.compress(tar[:middle]) + gzip.compress(tar[middle:]))
+    capsys.readouterr()
+
+    swhid.main([str(path), "--archive-directory", NAME])
+
+    assert parse_outputs(capsys.readouterr().out)["swhid"] == SWHID
+
+
+@pytest.mark.parametrize("compress", [lambda data: data, gzip.compress, bz2.compress, lzma.compress])
+@pytest.mark.parametrize("cut", ["header", "mid-header", "end-of-archive"])
+def test_swhid_truncated_archive(repository: Path, tmp_path: Path, compress: Callable[[bytes], bytes], cut: str) -> None:
+    """A tar stream cut at or in a header is not taken for a shorter archive."""
+    path = create_archive(repository, tmp_path)
+    tar = gzip.decompress(path.read_bytes())
+    with tarfile.open(fileobj=io.BytesIO(tar)) as archive_file:
+        last = archive_file.getmembers()[-1]
+    end = {
+        "header": last.offset,
+        "mid-header": last.offset + 100,
+        # After the data of the last entry, without the end-of-archive marker
+        "end-of-archive": last.offset_data + -(-last.size // tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE,
+    }[cut]
+    path.write_bytes(compress(tar[:end]))
+
+    with pytest.raises(SystemExit, match="error: "):
+        swhid.main([str(path)])
+
+
+@pytest.mark.parametrize("compress", [gzip.compress, bz2.compress, lzma.compress])
+def test_swhid_truncated_compressed_stream(repository: Path, tmp_path: Path, compress: Callable[[bytes], bytes]) -> None:
+    """A compressed stream cut after the end-of-archive marker is detected by its missing trailer."""
+    path = create_archive(repository, tmp_path)
+    data = compress(gzip.decompress(path.read_bytes()))
+    path.write_bytes(data[:-4])
+
+    with pytest.raises(SystemExit, match="error: "):
+        swhid.main([str(path)])
 
 
 def test_swhid_rejects_hard_links(tmp_path: Path) -> None:
