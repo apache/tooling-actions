@@ -120,6 +120,9 @@ def tar_swhid(fileobj: IO[bytes], archive_directory: str = "") -> str:
             if member.isdir():
                 if not isinstance(parent.setdefault(name, {}), dict):
                     raise Error(f"Unsupported path in the archive: {member.name}")
+            elif isinstance(parent.get(name), dict):
+                # A file must not replace a directory, in the same way as a directory must not replace a file above.
+                raise Error(f"Unsupported path in the archive: {member.name}")
             elif member.isreg():
                 perms = EXECUTABLE if member.mode & 0o111 else FILE
                 parent[name] = (perms, blob_id(tar.extractfile(member), member.size))

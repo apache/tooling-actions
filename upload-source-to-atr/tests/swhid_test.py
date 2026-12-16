@@ -144,6 +144,20 @@ def test_swhid_rejects_unusual_paths(tmp_path: Path, name: str) -> None:
         tar_swhid(path)
 
 
+@pytest.mark.parametrize("entry_type", [tarfile.REGTYPE, tarfile.SYMTYPE])
+def test_swhid_rejects_file_replacing_directory(tmp_path: Path, entry_type: bytes) -> None:
+    path = tmp_path / "test.tar.gz"
+    with tarfile.open(path, "w:gz") as tar:
+        tar.addfile(tarfile.TarInfo("a/b/file"), io.BytesIO(b""))
+        info = tarfile.TarInfo("a/b")
+        info.type = entry_type
+        info.linkname = "file" if entry_type == tarfile.SYMTYPE else ""
+        tar.addfile(info, io.BytesIO(b""))
+
+    with pytest.raises(swhid.Error, match="Unsupported path"):
+        tar_swhid(path)
+
+
 def test_swhid_multi_member_gzip(repository: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A gzip file may consist of several members, as written by pigz or by concatenating gzip files."""
     path = create_archive(repository, tmp_path)
