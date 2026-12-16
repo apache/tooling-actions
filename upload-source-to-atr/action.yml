@@ -46,14 +46,17 @@ runs:
       with:
         # Keep in the range of the uv_build requirement in pyproject.toml, so that uv builds the package itself.
         version: "0.13.5"
+        # Not the workspace of the calling repository, which may be empty or hold an unrelated uv project.
+        working-directory: ${{ github.action_path }}
         # The cache would be keyed on the lock files of the calling repository.
         enable-cache: false
 
     # Install the uv project next to this file, with the dependencies pinned by its uv.lock,
     # in a virtual environment outside the workspace.
+    # --python overrides a UV_PYTHON variable set by the calling workflow.
     - name: Install the commands
       shell: bash
-      run: uv sync --project "$GITHUB_ACTION_PATH" --frozen --no-dev --managed-python
+      run: uv sync --project "$GITHUB_ACTION_PATH" --frozen --no-dev --managed-python --python 3
       env:
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/upload-source-to-atr-venv
 
@@ -61,12 +64,15 @@ runs:
       id: archive
       shell: bash
       run: |
+        # In its own command, so that a failure stops the step (bash runs with -e):
+        # an empty --output-directory would be the workspace, and the whole checkout would be uploaded.
+        output_directory="$(mktemp -d "${RUNNER_TEMP}/upload-source-to-atr-XXXXXX")"
         "${VENV}/bin/atr-archive" \
           --project="$INPUTS_PROJECT" \
           --version="$INPUTS_VERSION" \
           --archive-prefix="$INPUTS_ARCHIVE_PREFIX" \
           --archive-directory="$INPUTS_ARCHIVE_DIRECTORY" \
-          --output-directory="$(mktemp -d "${RUNNER_TEMP}/upload-source-to-atr-XXXXXX")" |
+          --output-directory="$output_directory" |
           tee -a "$GITHUB_OUTPUT"
       env:
         VENV: ${{ runner.temp }}/upload-source-to-atr-venv
