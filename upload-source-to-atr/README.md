@@ -91,6 +91,37 @@ jobs:
           gpg-fingerprint: ${{ vars.EXAMPLE_GPG_FINGERPRINT }}
 ```
 
+### Release environment
+
+The job runs in the `release` [deployment environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments),
+which holds the signing secrets (see [Signing secrets](#signing-secrets)).
+The job can only read them once a release manager approves it,
+and only for the tags that the environment admits.
+Define the environment in the [`.asf.yaml`](https://github.com/apache/infrastructure-asfyaml#environments) file of the repository:
+
+```yaml
+github:
+  environments:
+    release:
+      # GitHub user IDs, which do not change if someone renames their account
+      required_reviewers:
+        - id: 1234567  # release manager
+          type: User
+      # Set to true to require a second person to approve the tag pushed by the release manager.
+      prevent_self_review: false
+      # The default is to wait 15 minutes before the job starts.
+      wait_timer: 0
+      # Only release candidate tags can use the environment and its secrets.
+      deployment_branch_policy:
+        policies:
+          - name: "v*.*.*-rc.*"
+            type: tag
+```
+
+To look up the ID of a GitHub account, run `gh api users/<login> --jq .id`.
+Also protect the release candidate tags with a [tag ruleset](https://github.com/apache/infrastructure-asfyaml#rulesets),
+so that a tag cannot be moved to another commit after it was approved.
+
 ## Reproducibility
 
 Anyone who archives the same commit with `atr-archive` obtains a byte-for-byte identical file.
@@ -166,8 +197,9 @@ uv run --project upload-source-to-atr --frozen --no-dev --managed-python atr-arc
 The signing key is provisioned by ASF Infrastructure as part of [Trusted Publishing](https://releases.apache.org/docs/trusted-publishing).
 Open an [INFRA ticket](https://issues.apache.org/jira/projects/INFRA/issues) and ask for a release signing key for your repository, with:
 
-- two repository secrets holding the private key and its passphrase,
+- two secrets of the `release` environment holding the private key and its passphrase,
   named after the PMC, for example `EXAMPLE_GPG_SECRET_KEY` and `EXAMPLE_GPG_PASSPHRASE`,
+  which the jobs that do not run in that environment cannot read,
 - one organization variable holding the fingerprint of the key, for example `EXAMPLE_GPG_FINGERPRINT`,
   shared with all the repositories of the PMC.
 
