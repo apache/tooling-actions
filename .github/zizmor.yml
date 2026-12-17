@@ -18,3 +18,8 @@
 rules:
   secrets-outside-env:
     disable: true
+  # Workflows keep calling local actions as `./...`, since actionlint 1.7.12 cannot parse the `$/...` syntax yet:
+  # https://github.com/rhysd/actionlint/issues/711
+  # Composite actions use `$/...`, since `./...` would refer to the workspace of the calling repository.
+  self-repository:
+    disable: true
